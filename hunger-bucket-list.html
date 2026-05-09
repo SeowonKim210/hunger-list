@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🍽️ 배고픔 버킷리스트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Gmarket+Sans:wght@300;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #0d0d0f;
+  --surface: rgba(255,255,255,0.04);
+  --border: rgba(255,255,255,0.08);
+  --text: #f0ede8;
+  --muted: rgba(240,237,232,0.45);
+  --accent: #ffd95a;
+  --accent2: #ff7eb3;
+  --accent3: #7ec8ff;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: 'Noto Sans KR', sans-serif; overflow: hidden; }
+
+#scene {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+}
+
+video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0.6;
+}
+
+canvas#hc {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+
+#particle-layer {
+  position: absolute; inset: 0;
+  pointer-events: none; overflow: hidden;
+}
+
+#vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%);
+  pointer-events: none;
+}
+
+#top-bar {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: 20px 24px 0;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  z-index: 10; pointer-events: none;
+}
+
+#title-block { pointer-events: none; }
+#title-block h1 {
+  font-family: 'Gmarket Sans', sans-serif;
+  font-size: clamp(18px, 4vw, 28px);
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+#title-block p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+  letter-spacing: 0.01em;
+}
+
+#burst-counter {
+  background: rgba(0,0,0,0.55);
+  border: 0.5px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 100px;
+  font-size: 13px;
+  color: var(--muted);
+  backdrop-filter: blur(8px);
+  display: none;
+  pointer-events: none;
+  font-family: 'Gmarket Sans', sans-serif;
+}
+#burst-counter span { color: var(--accent); font-weight: 700; }
+
+#food-cloud {
+  position: absolute; top: 80px; left: 24px;
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-width: min(220px, 35vw);
+  z-index: 10; pointer-events: none;
+}
+.food-tag {
+  font-size: 11px;
+  color: rgba(255,255,255,0.7);
+  background: rgba(0,0,0,0.5);
+  border: 0.5px solid rgba(255,255,255,0.12);
+  padding: 3px 10px; border-radius: 100px;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+#hand-ring {
+  position: absolute;
+  width: 72px; height: 72px;
+  transform: translate(-50%, -50%);
+  pointer-events: none; display: none;
+  z-index: 20;
+}
+#hand-ring svg { width: 100%; height: 100%; }
+
+#status-pill {
+  position: absolute;
+  bottom: 130px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.6);
+  border: 0.5px solid var(--border);
+  padding: 7px 20px; border-radius: 100px;
+  font-size: 13px; color: var(--muted);
+  backdrop-filter: blur(10px);
+  white-space: nowrap;
+  z-index: 10; pointer-events: none;
+  transition: color 0.3s;
+}
+
+#bottom-panel {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 16px 20px 24px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.85) 30%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  z-index: 10;
+}
+
+#input-row {
+  display: flex; gap: 8px;
+  width: 100%; max-width: 460px;
+}
+#fi {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+  background: rgba(255,255,255,0.07);
+  border: 0.5px solid rgba(255,255,255,0.15);
+  border-radius: 100px;
+  color: white; outline: none;
+  transition: border-color 0.2s;
+}
+#fi:focus { border-color: var(--accent); }
+#fi::placeholder { color: rgba(255,255,255,0.3); }
+#fi-btn {
+  padding: 10px 18px;
+  font-size: 13px; font-weight: 500;
+  font-family: 'Noto Sans KR', sans-serif;
+  background: rgba(255,217,90,0.15);
+  border: 0.5px solid rgba(255,217,90,0.35);
+  border-radius: 100px;
+  color: var(--accent); cursor: pointer;
+  transition: all 0.15s; white-space: nowrap;
+}
+#fi-btn:hover { background: rgba(255,217,90,0.25); }
+
+#hint-text {
+  font-size: 11px; color: rgba(255,255,255,0.3);
+  text-align: center; letter-spacing: 0.02em;
+}
+
+#start-screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px; z-index: 100;
+  background: rgba(13,13,15,0.95);
+  backdrop-filter: blur(12px);
+}
+#start-screen h1 {
+  font-family: 'Gmarket Sans', sans-serif;
+  font-size: clamp(28px, 6vw, 48px);
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+  letter-spacing: -0.03em;
+}
+#start-screen .sub {
+  font-size: 14px; color: var(--muted);
+  text-align: center; line-height: 1.8;
+  max-width: 300px;
+}
+.btn-primary {
+  padding: 14px 36px;
+  font-size: 15px; font-weight: 700;
+  font-family: 'Gmarket Sans', sans-serif;
+  background: var(--accent);
+  border: none; border-radius: 100px;
+  color: #111; cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  letter-spacing: -0.01em;
+}
+.btn-primary:hover { transform: scale(1.05); }
+.btn-primary:active { transform: scale(0.97); }
+.btn-ghost {
+  padding: 11px 28px;
+  font-size: 13px;
+  font-family: 'Noto Sans KR', sans-serif;
+  background: transparent;
+  border: 0.5px solid rgba(255,255,255,0.2);
+  border-radius: 100px;
+  color: var(--muted); cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-ghost:hover { border-color: rgba(255,255,255,0.4); color: var(--text); }
+
+#cam-loading {
+  display: none;
+  flex-direction: column; align-items: center; gap: 12px;
+}
+#cam-loading p { font-size: 13px; color: var(--muted); }
+.spinner {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.1);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.spark {
+  position: absolute; pointer-events: none;
+  border-radius: 100px; padding: 5px 12px;
+  font-size: 15px; font-weight: 700;
+  font-family: 'Gmarket Sans', sans-serif;
+  white-space: nowrap; color: #111;
+  transform: translate(-50%, -50%);
+}
+.confetti-piece {
+  position: absolute; pointer-events: none;
+  border-radius: 3px;
+}
+
+@media (max-width: 480px) {
+  #food-cloud { max-width: 150px; }
+  #title-block h1 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div id="scene">
+  <video id="vid" autoplay playsinline muted></video>
+  <canvas id="hc"></canvas>
+  <div id="particle-layer"></div>
+  <div id="vignette"></div>
+
+  <div id="top-bar">
+    <div id="title-block">
+      <h1>🍽️ 배고픔 버킷리스트</h1>
+      <p>내시경 끝나면 다 먹을 거야</p>
+    </div>
+    <div id="burst-counter">💥 <span id="cnt">0</span>번 터짐</div>
+  </div>
+
+  <div id="food-cloud"></div>
+
+  <div id="hand-ring">
+    <svg viewBox="0 0 72 72">
+      <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,220,60,0.2)" stroke-width="3"/>
+      <circle id="prog-arc" cx="36" cy="36" r="30" fill="none" stroke="#ffd95a" stroke-width="3"
+        stroke-dasharray="188.5" stroke-dashoffset="188.5" stroke-linecap="round"
+        transform="rotate(-90 36 36)" style="transition: stroke-dashoffset 0.05s linear"/>
+    </svg>
+  </div>
+
+  <div id="status-pill">시작 버튼을 눌러요!</div>
+
+  <div id="bottom-panel">
+    <div id="input-row">
+      <input id="fi" type="text" placeholder="먹고 싶은 음식 추가 (엔터로 추가)"/>
+      <button id="fi-btn" onclick="addFood()">+ 추가</button>
+    </div>
+    <div id="hint-text">손 감지 • 클릭 • 터치 모두 지원</div>
+  </div>
+
+  <div id="start-screen">
+    <h1>🍽️<br/>배고픔<br/>버킷리스트</h1>
+    <p class="sub">손을 카메라 앞에 내밀거나<br/>화면을 탭하면<br/>먹고 싶은 음식이 팡! 💥</p>
+    <div id="btn-group" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+      <button class="btn-primary" onclick="startWithCam()">📷 카메라로 시작</button>
+      <button class="btn-ghost" onclick="startNoCam()">카메라 없이 클릭/탭으로 시작</button>
+    </div>
+    <div id="cam-loading">
+      <div class="spinner"></div>
+      <p>카메라 권한 요청 중...</p>
+    </div>
+    <div id="cam-error" style="display:none;flex-direction:column;align-items:center;gap:12px">
+      <p style="font-size:13px;color:rgba(255,100,100,0.85);text-align:center;line-height:1.7;max-width:280px">
+        카메라 권한이 거부됐어요 😢<br/>브라우저 주소창 옆 자물쇠 아이콘을<br/>눌러서 카메라를 허용해주세요
+      </p>
+      <button class="btn-primary" onclick="startNoCam()">클릭/탭 모드로 시작</button>
+      <button class="btn-ghost" onclick="retryCamera()">다시 시도</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.17.0/dist/tf-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.17.0/dist/tf-backend-webgl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection@2.0.1/dist/hand-pose-detection.min.js"></script>
+<script>
+const FOODS = [
+  "🍗 치킨","🍣 초밥","🥩 육회","🍜 라면","🥡 탕수육","🌿 월남쌈",
+  "🐷 족발","🥬 보쌈","🦀 간장게장","🐟 연어장","🍱 돈까스","🍗 닭강정",
+  "🍱 묵참김밥","🍜 비빔물냉면","🍲 미역국","🌭 핫도그","🥟 만두",
+  "🍚 컵밥","🍔 햄버거 세트","🍝 짜장면","🌶 짬뽕","🥘 김치찜",
+  "🍳 김치볶음밥","🔥 훌랄라치킨+라면사리","🫕 마라탕","🥢 마라샹궈",
+  "🥩 명륜진사갈비","🍕 피자+파스타","🍞 몽상가인 빵샐러드","🍝 파스타",
+  "🍜 칼국수","🫀 곱창","🍛 대창","🍜 쌀국수","🍱 두끼"
+];
+const COLORS = ["#FFD95A","#FF7EB3","#7EC8FF","#98F5B0","#FFB07E","#D4A5FF","#FF9E9E","#A5F0E0","#FFCA28","#69F0AE","#F48FB1","#80DEEA"];
+
+let foods = [...FOODS];
+let burstCount = 0;
+let camMode = false;
+let detector = null;
+let handHeld = 0, lastBurst = 0;
+const HOLD = 550, COOLDOWN = 650;
+const CIRC = 188.5;
+
+const scene = document.getElementById('scene');
+const vid = document.getElementById('vid');
+const statusEl = document.getElementById('status-pill');
+const cntEl = document.getElementById('cnt');
+const counterEl = document.getElementById('burst-counter');
+const handRing = document.getElementById('hand-ring');
+const progArc = document.getElementById('prog-arc');
+const startScreen = document.getElementById('start-screen');
+const btnGroup = document.getElementById('btn-group');
+const camLoading = document.getElementById('cam-loading');
+const camError = document.getElementById('cam-error');
+const pLayer = document.getElementById('particle-layer');
+
+function renderTags() {
+  const cloud = document.getElementById('food-cloud');
+  cloud.innerHTML = foods.slice(0, 12).map(f =>
+    `<div class="food-tag">${f}</div>`
+  ).join('') + (foods.length > 12 ? `<div class="food-tag">+${foods.length - 12}</div>` : '');
+}
+renderTags();
+
+document.getElementById('fi').addEventListener('keydown', e => { if (e.key === 'Enter') addFood(); });
+
+function addFood() {
+  const inp = document.getElementById('fi');
+  const v = inp.value.trim(); if (!v) return;
+  const em = ['🍽','✨','😋','🔥','💫','🌟','😍'];
+  foods.unshift(em[Math.floor(Math.random() * em.length)] + ' ' + v);
+  inp.value = ''; renderTags();
+  popFeedback(`"${v}" 추가됐어요!`);
+}
+
+function popFeedback(msg) {
+  statusEl.textContent = msg;
+  statusEl.style.color = '#ffd95a';
+  setTimeout(() => {
+    statusEl.style.color = '';
+    statusEl.textContent = camMode ? '손을 유지하면 팡! 💥' : '화면을 탭하거나 클릭하면 팡! 💥';
+  }, 1500);
+}
+
+function setProgress(p) {
+  progArc.style.strokeDashoffset = CIRC - (CIRC * Math.min(1, p));
+}
+
+function burst(normX, normY) {
+  const now = Date.now();
+  if (now - lastBurst < COOLDOWN) return;
+  lastBurst = now;
+  burstCount++;
+  counterEl.style.display = 'block';
+  cntEl.textContent = burstCount;
+
+  const W = scene.offsetWidth, H = scene.offsetHeight;
+  const px = (1 - normX) * W, py = normY * H;
+
+  const n = Math.min(10, foods.length);
+  for (let i = 0; i < n; i++) {
+    const food = foods[Math.floor(Math.random() * foods.length)];
+    const el = document.createElement('div');
+    el.className = 'spark';
+    const ang = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
+    const dist = 90 + Math.random() * 90;
+    const tx = Math.cos(ang) * dist * 2.4;
+    const ty = (Math.sin(ang) * dist - 50) * 2.2;
+    el.style.cssText = `left:${px}px;top:${py}px;background:${COLORS[i % COLORS.length]};z-index:50;animation-delay:${i * 35}ms`;
+    el.textContent = food;
+    pLayer.appendChild(el);
+    const start = performance.now();
+    const dur = 1200 + Math.random() * 300 + i * 30;
+    (function anim(ts) {
+      const p = Math.min(1, (ts - start) / dur);
+      const e1 = 1 - Math.pow(1 - p, 3);
+      el.style.left = (px + tx * e1) + 'px';
+      el.style.top = (py + ty * e1 + p * p * 60) + 'px';
+      el.style.opacity = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
+      const sc = p < 0.12 ? p / 0.12 : p < 0.7 ? 1 : 1 - (p - 0.7) * 0.6;
+      el.style.transform = `translate(-50%,-50%) scale(${Math.max(0, sc)})`;
+      if (p < 1) requestAnimationFrame(anim); else el.remove();
+    })(performance.now());
+  }
+
+  for (let i = 0; i < 22; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti-piece';
+    const ang = Math.random() * Math.PI * 2;
+    const d = 60 + Math.random() * 140;
+    const cx = Math.cos(ang) * d;
+    const cy = Math.sin(ang) * d - 60;
+    const sz = 5 + Math.random() * 7;
+    c.style.cssText = `left:${px}px;top:${py}px;width:${sz}px;height:${sz}px;background:${COLORS[i % COLORS.length]};z-index:49`;
+    pLayer.appendChild(c);
+    const start = performance.now(), dur = 1000 + Math.random() * 500, rot = Math.random() * 720 - 360;
+    (function anim(ts) {
+      const p = Math.min(1, (ts - start) / dur);
+      const e1 = 1 - Math.pow(1 - p, 2);
+      c.style.left = (px + cx * e1 * 1.6) + 'px';
+      c.style.top = (py + cy * e1 * 1.4 + p * p * 120) + 'px';
+      c.style.opacity = p < 0.5 ? 1 : 1 - (p - 0.5) / 0.5;
+      c.style.transform = `rotate(${rot * p}deg)`;
+      if (p < 1) requestAnimationFrame(anim); else c.remove();
+    })(performance.now());
+  }
+
+  statusEl.textContent = ['팡! 💥 내시경 끝나면 다 먹을 거야!', '폭발!! 🎉 조금만 더 버텨봐요!', '터졌다! 🍗 곧 먹을 수 있어!', '💫 배고픔 해방까지 조금만!'][Math.floor(Math.random() * 4)];
+  setTimeout(() => {
+    statusEl.textContent = camMode ? '손을 유지하면 팡! 💥' : '화면을 탭하거나 클릭하면 팡! 💥';
+  }, 1400);
+}
+
+function startNoCam() {
+  startScreen.style.display = 'none';
+  statusEl.textContent = '화면을 탭하거나 클릭하면 팡! 💥';
+  scene.style.cursor = 'crosshair';
+  scene.addEventListener('click', onTap);
+  scene.addEventListener('touchstart', onTouch, { passive: true });
+}
+
+function onTap(e) {
+  if (e.target.closest('#bottom-panel') || e.target.closest('#start-screen')) return;
+  const rect = scene.getBoundingClientRect();
+  burst(1 - (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+}
+function onTouch(e) {
+  if (e.target.closest('#bottom-panel') || e.target.closest('#start-screen')) return;
+  const t = e.touches[0], rect = scene.getBoundingClientRect();
+  burst(1 - (t.clientX - rect.left) / rect.width, (t.clientY - rect.top) / rect.height);
+}
+
+async function startWithCam() {
+  btnGroup.style.display = 'none';
+  camLoading.style.display = 'flex';
+  try {
+    const constraints = {
+      video: {
+        facingMode: 'user',
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    };
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    vid.srcObject = stream;
+    await new Promise(r => { vid.onloadedmetadata = r; });
+    vid.play();
+    camMode = true;
+    startScreen.style.display = 'none';
+    statusEl.textContent = '손을 카메라 앞에 내밀어봐요! 🤲';
+    scene.addEventListener('click', onTap);
+    scene.addEventListener('touchstart', onTouch, { passive: true });
+    loadDetector();
+  } catch (err) {
+    camLoading.style.display = 'none';
+    camError.style.display = 'flex';
+  }
+}
+
+function retryCamera() {
+  camError.style.display = 'none';
+  btnGroup.style.display = 'flex';
+}
+
+async function loadDetector() {
+  try {
+    await tf.setBackend('webgl');
+    await tf.ready();
+    detector = await handPoseDetection.createDetector(
+      handPoseDetection.SupportedModels.MediaPipeHands,
+      { runtime: 'tfjs', modelType: 'lite', maxHands: 1 }
+    );
+    statusEl.textContent = '손 감지 준비 완료! 손을 내밀어봐요 🤲';
+    detect();
+  } catch (e) {
+    statusEl.textContent = '손 감지 준비 중 오류 — 클릭/탭으로도 터뜨릴 수 있어요!';
+  }
+}
+
+async function detect() {
+  if (!detector || !camMode) return;
+  try {
+    const hands = await detector.estimateHands(vid, { flipHorizontal: false });
+    const now = Date.now();
+    if (hands && hands.length > 0) {
+      const kp = hands[0].keypoints[0];
+      const nx = kp.x / (vid.videoWidth || 640);
+      const ny = kp.y / (vid.videoHeight || 480);
+      const W = scene.offsetWidth, H = scene.offsetHeight;
+      handRing.style.display = 'block';
+      handRing.style.left = `${(1 - nx) * W}px`;
+      handRing.style.top = `${ny * H}px`;
+      if (handHeld === 0) handHeld = now;
+      const held = now - handHeld;
+      setProgress(held / HOLD);
+      if (held >= HOLD) { burst(nx, ny); handHeld = now; }
+    } else {
+      handHeld = 0; setProgress(0);
+      handRing.style.display = 'none';
+    }
+  } catch (e) {}
+  requestAnimationFrame(detect);
+}
+</script>
+</body>
+</html>
